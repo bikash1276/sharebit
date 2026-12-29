@@ -36,15 +36,24 @@ export function saveSupabaseConfig(url, anonKey) {
   return { ...config, source: 'browser' };
 }
 
+let cachedClient = null;
+let cachedSig = '';
+
 export function clearSupabaseConfig() {
   localStorage.removeItem(CONFIG_KEY);
+  cachedClient = null;
+  cachedSig = '';
 }
 
 export function getSupabaseClient() {
   const config = getSavedSupabaseConfig();
   if (!config) return null;
+  const sig = `${config.url}::${config.anonKey}`;
+  if (cachedClient && cachedSig === sig) return cachedClient;
   try {
-    return createClient(config.url, config.anonKey);
+    cachedClient = createClient(config.url, config.anonKey);
+    cachedSig = sig;
+    return cachedClient;
   } catch {
     return null;
   }
