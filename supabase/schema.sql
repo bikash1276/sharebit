@@ -100,3 +100,15 @@ create policy "Allow anon insert ratings" on public.ratings for insert with chec
 
 create policy "Allow anon read activity" on public.activity_log for select using (true);
 create policy "Allow anon insert activity" on public.activity_log for insert with check (true);
+
+-- Seed Test ID accounts so all portals work immediately after running this SQL
+insert into public.profiles (test_id, full_name, email, passcode, role, phone, organization, neighborhood, avatar_initials, approval_status, approved_by, bio)
+values
+  ('ADMIN-001', 'Meera Krishnan', 'admin@sharebite.org', 'admin123', 'admin', '+91 98450 11001', 'ShareBite Verification Desk', 'MG Road, Bengaluru', 'MK', 'approved', 'SYSTEM', 'Reviews member IDs, verifies pickup safety, and keeps community food sharing trustworthy.'),
+  ('DONOR-101', 'Priya Sharma', 'priya@sharebite.org', 'donor123', 'donor', '+91 98450 22101', 'Sharma Home Kitchen', 'Indiranagar 100ft Rd, Bengaluru', 'PS', 'approved', 'ADMIN-001', 'Sharing extra freshly cooked family meals and community event trays every week.'),
+  ('DONOR-102', 'Green Bowl Bakery', 'bakery@sharebite.org', 'donor123', 'donor', '+91 98450 22102', 'Green Bowl Artisan Bakery', 'Koramangala 4th Block, Bengaluru', 'GB', 'approved', 'ADMIN-001', 'Day-end artisan sourdough loaves, whole wheat rolls, and breakfast bakes packed warm.'),
+  ('MEMBER-201', 'Rahul Verma', 'rahul@sharebite.org', 'member123', 'member', '+91 98450 33201', 'Asha Neighborhood Kitchen', 'Jayanagar 3rd Block, Bengaluru', 'RV', 'approved', 'ADMIN-001', 'Volunteer coordinator collecting fresh meals for evening community study groups.'),
+  ('MEMBER-202', 'Ananya Nair', 'ananya@sharebite.org', 'member123', 'member', '+91 98450 33202', 'Hope Hostel Residents', 'HSR Layout Sector 2, Bengaluru', 'AN', 'pending', null, 'Community student leader awaiting approval to pick up surplus meals and fresh produce.'),
+  ('MEMBER-203', 'Suresh Gowda', 'suresh@sharebite.org', 'member123', 'member', '+91 98450 33203', 'Sunrise Senior Care', 'Whitefield Main Rd, Bengaluru', 'SG', 'pending', null, 'Coordinator for 18 senior residents looking for daily bakery and fresh vegetable crates.')
+on conflict (test_id) do nothing;
+
