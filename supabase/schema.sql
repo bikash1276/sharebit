@@ -101,6 +101,9 @@ create policy "Allow anon insert ratings" on public.ratings for insert with chec
 create policy "Allow anon read activity" on public.activity_log for select using (true);
 create policy "Allow anon insert activity" on public.activity_log for insert with check (true);
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles, public.donations, public.ratings, public.activity_log to anon, authenticated;
+
 -- Seed Test ID accounts so all portals work immediately after running this SQL
 insert into public.profiles (test_id, full_name, email, passcode, role, phone, organization, neighborhood, avatar_initials, approval_status, approved_by, bio)
 values
