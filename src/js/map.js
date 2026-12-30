@@ -1,7 +1,18 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { DEFAULT_MAP_CENTER } from './config.js';
+import { getEffectiveDonationStatus, getStatusMeta } from './store.js';
 
 const activeMaps = new Map();
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export function destroyMap(containerId) {
   const existing = activeMaps.get(containerId);
@@ -23,7 +34,7 @@ function makePinIcon(color = '#1e4d3b', label = '') {
       width:30px;height:30px;border-radius:50% 50% 50% 4px;
       background:${color};color:#fff;transform:rotate(-45deg);
       border:2.5px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.28);
-    "><span style="transform:rotate(45deg);font-size:11px;font-weight:800;font-family:Plus Jakarta Sans,sans-serif;">${label || '●'}</span></div>`,
+    "><span style="transform:rotate(45deg);font-size:11px;font-weight:800;font-family:Plus Jakarta Sans,sans-serif;">${escapeHtml(label || '●')}</span></div>`,
     iconSize: [30, 30],
     iconAnchor: [15, 30],
     popupAnchor: [0, -28]
@@ -42,34 +53,46 @@ export function renderFeedMap(containerId, donations, { onSelectDonation } = {})
   if (!el) return null;
   destroyMap(containerId);
 
-  const first = donations[0] || { lat: 12.9716, lng: 77.5946 };
-  const map = L.map(el, { scrollWheelZoom: false }).setView([first.lat, first.lng], 12);
+  const pinned = donations.filter(
+    (d) => Number.isFinite(Number(d.latitude)) && Number.isFinite(Number(d.longitude))
+  );
+  const first = pinned[0]
+    ? { lat: Number(pinned[0].latitude), lng: Number(pinned[0].longitude) }
+    : DEFAULT_MAP_CENTER;
+
+  const map = L.map(el, { scrollWheelZoom: false }).setView([first.lat, first.lng], pinned.length ? 12 : 5);
   addTileLayer(map);
 
   const bounds = [];
-  donations.forEach((d) => {
-    if (!Number.isFinite(d.lat) || !Number.isFinite(d.lng)) return;
-    bounds.push([d.lat, d.lng]);
+  pinned.forEach((d) => {
+    const lat = Number(d.latitude);
+    const lng = Number(d.longitude);
+    bounds.push([lat, lng]);
+    const effStatus = getEffectiveDonationStatus(d);
+    const meta = getStatusMeta(effStatus);
     const color =
-      d.status === 'available' ? '#1e4d3b' : d.status === 'accepted' ? '#256178' : '#7b847d';
-    const marker = L.marker([d.lat, d.lng], {
-      icon: makePinIcon(color, String(d.servings || '•'))
+      effStatus === 'available'
+        ? '#1e4d3b'
+        : effStatus === 'pending_pickup' || effStatus === 'accepted'
+        ? '#256178'
+        : '#7b847d';
+
+    const marker = L.marker([lat, lng], {
+      icon: makePinIcon(color, String(d.quantity_available ?? '•'))
     }).addTo(map);
 
-    const safeTitle = String(d.title).replace(/[<>&]/g, '');
-    const safeAddr = String(d.addressLabel).replace(/[<>&]/g, '');
-    const statusLabel =
-      d.status === 'available' ? 'Available' : d.status === 'accepted' ? 'Accepted' : 'Picked Up';
+    const imgHtml = d.image_url
+      ? `<img src="${escapeHtml(d.image_url)}" alt="${escapeHtml(d.title)}" style="width:100%;height:96px;object-fit:cover;border-radius:8px;margin-bottom:8px;" />`
+      : '';
 
     marker.bindPopup(`
       <div style="font-family:Plus Jakarta Sans,sans-serif;min-width:210px;">
-        <img src="${d.imageUrl}" alt="${safeTitle}" style="width:100%;height:96px;object-fit:cover;border-radius:8px;margin-bottom:8px;" />
-        <div style="font-size:11px;font-weight:700;color:${color};text-transform:uppercase;">${statusLabel} · ${d.servings} servings</div>
-        <div style="font-size:14px;font-weight:700;margin:2px 0 4px;">${safeTitle}</div>
-        <div style="font-size:12px;color:#566059;margin-bottom:4px;">${safeAddr}</div>
-        <div style="font-size:11px;color:#7b847d;margin-bottom:8px;">GPS: ${d.lat}, ${d.lng} · By ${d.pickupDate} ${d.pickupTime}</div>
-        <button data-map-open-id="${d.id}" style="width:100%;padding:7px 10px;border:none;border-radius:8px;background:#1e4d3b;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">
-          ${d.status === 'available' ? 'View &amp; Accept' : 'View Pickup GPS'}
+        ${imgHtml}
+        <div style="font-size:11px;font-weight:700;color:${color};text-transform:uppercase;">${escapeHtml(meta.label)} · ${escapeHtml(d.quantity_available)} ${escapeHtml(d.quantity_unit)}</div>
+        <div style="font-size:14px;font-weight:700;margin:2px 0 4px;">${escapeHtml(d.title)}</div>
+        <div style="font-size:12px;color:#566059;margin-bottom:8px;">${escapeHtml(d.pickup_address)}</div>
+        <button data-map-open-id="${escapeHtml(d.id)}" style="width:100%;padding:7px 10px;border:none;border-radius:8px;background:#1e4d3b;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">
+          View Details
         </button>
       </div>
     `);
@@ -99,13 +122,13 @@ export function renderPickerMap(containerId, { lat, lng, onPick }) {
   if (!el) return null;
   destroyMap(containerId);
 
-  const startLat = Number.isFinite(lat) ? lat : 12.9784;
-  const startLng = Number.isFinite(lng) ? lng : 77.6408;
+  const startLat = Number.isFinite(Number(lat)) ? Number(lat) : DEFAULT_MAP_CENTER.lat;
+  const startLng = Number.isFinite(Number(lng)) ? Number(lng) : DEFAULT_MAP_CENTER.lng;
 
   const map = L.map(el, { scrollWheelZoom: false }).setView([startLat, startLng], 13);
   addTileLayer(map);
 
-  let marker = L.marker([startLat, startLng], {
+  const marker = L.marker([startLat, startLng], {
     draggable: true,
     icon: makePinIcon('#c85a32', '★')
   }).addTo(map);
@@ -131,24 +154,26 @@ export function renderPickerMap(containerId, { lat, lng, onPick }) {
 
   return {
     setCoords(nextLat, nextLng) {
-      if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng)) return;
-      marker.setLatLng([nextLat, nextLng]);
-      map.setView([nextLat, nextLng], 14);
+      if (!Number.isFinite(Number(nextLat)) || !Number.isFinite(Number(nextLng))) return;
+      marker.setLatLng([Number(nextLat), Number(nextLng)]);
+      map.setView([Number(nextLat), Number(nextLng)], 14);
     }
   };
 }
 
 export function renderSinglePinMap(containerId, { lat, lng, title = 'Pickup Location' }) {
   const el = document.getElementById(containerId);
-  if (!el) return null;
+  if (!el || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
   destroyMap(containerId);
 
-  const map = L.map(el, { scrollWheelZoom: false }).setView([lat, lng], 15);
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  const map = L.map(el, { scrollWheelZoom: false }).setView([nLat, nLng], 15);
   addTileLayer(map);
-  const marker = L.marker([lat, lng], {
+  const marker = L.marker([nLat, nLng], {
     icon: makePinIcon('#1e4d3b', 'GPS')
   }).addTo(map);
-  marker.bindPopup(`<strong>${String(title).replace(/[<>&]/g, '')}</strong><br/>${lat}, ${lng}`).openPopup();
+  marker.bindPopup(`<strong>${escapeHtml(title)}</strong><br/>${nLat}, ${nLng}`).openPopup();
 
   activeMaps.set(containerId, map);
   setTimeout(() => map.invalidateSize(), 140);
