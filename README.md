@@ -1,39 +1,36 @@
-# ShareBite — Community Food Donation & GPS Pickup Platform
+# ShareBite — Food Donation & Distribution Platform
 
-ShareBite is a responsive food donation website with **Donor**, **Member**, and **Admin Approver** portals, live donation pop-ups with **GPS coordinates**, **camera / photo upload**, **pickup-by date & time scheduling**, **member ID approval**, **pickup verification codes**, **donor ratings**, and optional **Supabase** cloud sync.
+A real-world, Supabase-backed community food donation platform where **every registered user can act as both a Donor and a Receiver**.
 
-## Test IDs (All Portals)
+## Key Features
 
-| Portal | Test ID | Passcode | Purpose |
-| --- | --- | --- | --- |
-| **Admin Approver** | `ADMIN-001` | `admin123` | Approve or reject pending members, inspect all data & audit logs |
-| **Donor** | `DONOR-101` | `donor123` | Top-left profile & donated count, post food with camera + pickup date/time + GPS |
-| **Donor (Bakery)** | `DONOR-102` | `donor123` | Second donor account with active bakery donations |
-| **Member (Approved)** | `MEMBER-201` | `member123` | Browse pop-ups, accept food, view donor GPS pin & code, rate donors |
-| **Member (Pending)** | `MEMBER-202` | `member123` | Blocked from accepting until approved by `ADMIN-001` |
+- **Unified Authentication (Supabase Auth):** Sign up and sign in with name, email, and password. Individual profiles, secure logout, and strict Row Level Security (RLS).
+- **Food Donation System:** Publish surplus food with item name, description, quantity + unit, category (`Cooked Food`, `Raw Food`, `Packaged Food`, etc.), availability window (`Available From` / `Available Until`), pickup address, optional GPS pin, optional photo upload (Supabase Storage with JPEG compression fallback), and donor contact info. Donors can edit or cancel listings anytime.
+- **Live Available Food & Partial Acceptance:** Dedicated `Available Food` page showing only active, non-expired, uncancelled listings with real-time updates (Supabase Realtime). Receivers can accept full or partial quantities atomically (`FOR UPDATE` row lock prevents double-claiming).
+- **Unique Single-Use QR Code Verification:**
+  - **Donor side:** Displays a unique QR code (plus 6-character manual fallback code) for each reservation. Raw secrets live in `public.reservation_qr_secrets` with **donor-only RLS** and are hashed (`SHA-256`) on `public.reservations`.
+  - **Receiver side:** Scan using the live camera (`html5-qrcode`), upload a QR image, or enter the fallback code. Verified once atomically via `verify_pickup_qr`, marking the reservation **Successfully Received** and invalidating the QR permanently.
+- **Automatic Thank-You Messages:** Automatically sends the default thank-you note (plus an optional personal message) to the donor's Notifications and saves it in transaction history.
+- **Configurable Rewards, Badges & Leaderboard:** Awards `10` points **strictly once per verified donation** (enforced via `UNIQUE (donation_id)` on `reward_ledger`), unlocks **Food Hero (5)**, **Community Champion (10)**, and **Super Donor (25)** badges, and updates the live leaderboard.
+- **Zero Test Data:** No hardcoded dummy accounts, fake donations, or fabricated metrics.
 
-## Run Locally
+## Setup (Supabase + Vercel)
 
-```bash
-npm install
-npm run dev      # Dev server on http://localhost:5173
-npm test         # Run automated Vitest tests for all portals
-npm run build    # Production build in dist/
-```
-
-## Connect Supabase (Optional Cloud Database)
-
-1. Create a Supabase project and open **SQL Editor**.
-2. Paste and run [`supabase/schema.sql`](./supabase/schema.sql).
-3. Copy `.env.example` to `.env.local` and fill in:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY` (public anon key only)
-4. Or click **Cloud Setup** directly inside the ShareBite website header to save and test your Supabase connection in the browser.
-
-## Deploy to Vercel
-
-1. Push this folder to a GitHub repository.
-2. Import the repository in **Vercel**.
-3. `vercel.json` is already configured (`npm run build` → `dist`).
-4. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel Project Settings → Environment Variables (optional).
-5. Deploy!
+1. **Apply the database schema**
+   - Open **Supabase Dashboard → SQL Editor → New Query**.
+   - Paste the entire contents of [`supabase/schema.sql`](./supabase/schema.sql) and click **Run**.
+   - *(Optional for faster testing)* Under **Authentication → Providers → Email**, toggle **Confirm email** off if you want newly registered users signed in immediately without email confirmation.
+2. **Environment variables on Vercel**
+   - Copy `.env.example` for local dev (`.env.local`) or add in **Vercel → Project Settings → Environment Variables**:
+     - `VITE_SUPABASE_URL` — your Supabase project URL
+     - `VITE_SUPABASE_ANON_KEY` — your Supabase publishable/anon key *(never the `service_role` / secret key!)*
+3. **Run locally**
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. **Test & Build**
+   ```bash
+   npm test
+   npm run build
+   ```
