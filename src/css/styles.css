@@ -768,6 +768,8 @@ p {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cloud-dot {
@@ -775,6 +777,7 @@ p {
   height: 8px;
   border-radius: 50%;
   background: var(--gold);
+  flex-shrink: 0;
 }
 
 .cloud-dot.connected {

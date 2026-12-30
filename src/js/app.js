@@ -633,11 +633,11 @@ function renderAuthView() {
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label" for="auth-phone">Phone (optional)</label>
-                  <input id="auth-phone" name="phone" class="form-input" placeholder="For pickup coordination" autocomplete="tel" />
+                  <input id="auth-phone" name="phone" class="form-input" placeholder="Phone number" autocomplete="tel" />
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="auth-neighborhood">Area / City (optional)</label>
-                  <input id="auth-neighborhood" name="neighborhood" class="form-input" placeholder="e.g. Indiranagar, Bengaluru" />
+                  <input id="auth-neighborhood" name="neighborhood" class="form-input" placeholder="e.g. Bengaluru" />
                 </div>
               </div>
             ` : ''}
